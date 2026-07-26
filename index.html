@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rabbit Eye Lab - Reflex Fix</title>
+    <style>
+        body { font-family: 'Courier New', monospace; background: #fff; color: #000; text-align: center; margin: 0; padding: 10px; }
+        .lab-bench { background: #f4f4f4; padding: 25px; border: 4px solid #999; display: inline-block; border-radius: 10px; }
+        
+        /* Eye Graphic */
+        .eye-frame { background: #fff; padding: 20px; border-radius: 10px; display:inline-block; position:relative; transition: background 0.2s;}
+        .rabbit-eye-container { width: 170px; height: 160px; margin: 0 auto; position: relative; }
+        
+        .lashes-top {
+            position: absolute; width: 140px; height: 30px;
+            background-image: repeating-linear-gradient(20deg, transparent, transparent 3px, #000 3px, #000 4px);
+            top: 5px; left: 15px; border-radius: 50% / 100% 100% 0 0; z-index: 5;
+        }
+        .lashes-bottom {
+            position: absolute; width: 140px; height: 20px;
+            background-image: repeating-linear-gradient(-20deg, transparent, transparent 3px, #000 3px, #000 4px);
+            bottom: 10px; left: 15px; border-radius: 50% / 0 0 100% 100%; z-index: 5;
+        }
+        .rabbit-eye { 
+            width: 150px; height: 130px; background: #fff; border-radius: 50% / 60%;
+            margin: 15px auto 0; position: relative; overflow: hidden; border: 4px solid #000; z-index: 1;
+        }
+        .iris { 
+            width: 110px; height: 110px; background: radial-gradient(circle, #fcc0c0 0%, #ff8080 100%);
+            border-radius: 50%; position: absolute; top: 10px; left: 20px;
+        }
+        .pupil-light-reflex { 
+            width: 40px; height: 40px; background: #fff; border-radius: 50%; 
+            position: absolute; top: 35px; left: 35px;
+            transition: all 0.2s ease-in-out;
+            box-shadow: 0 0 10px rgba(255,255,255,0.8);
+        }
+        .lid { position: absolute; width: 100%; height: 100%; background: #fcc; top: -100%; transition: top 0.1s ease; z-index: 10; }
+
+        /* Controls */
+        .controls { display: grid; grid-template-columns: 200px 200px; gap: 15px; text-align: left; margin-top: 15px; }
+        .panel { background: #e0e0e0; padding: 10px; border-radius: 5px; border: 1px solid #ccc; }
+        button { width: 100%; padding: 12px; margin-top: 5px; cursor: pointer; font-weight: bold; border-radius: 4px; border: 1px solid #777; }
+        button:active { background: #bbb; }
+        select, input { width: 95%; padding: 8px; margin: 5px 0; border: 1px solid #777; border-radius: 4px; }
+        #log { background: #fff; padding: 8px; margin-top: 10px; border-radius: 4px; font-family: monospace; font-size: 11px; border: 1px solid #777; min-height: 25px; color: #d35400;}
+    </style>
+</head>
+<body>
+
+    <div class="lab-bench">
+        <h3 style="margin:0 0 10px 0;">Ocular Pharmacology Observation</h3>
+        
+        <div class="eye-frame" id="eyeFrame">
+            <div class="rabbit-eye-container">
+                <div class="lashes-top"></div>
+                <div class="rabbit-eye">
+                    <div class="lid" id="lid"></div>
+                    <div class="iris">
+                        <div class="pupil-light-reflex" id="pupil"></div>
+                    </div>
+                </div>
+                <div class="lashes-bottom"></div>
+            </div>
+        </div>
+        
+        <div id="log">System: Awaiting test...</div>
+
+        <div class="controls">
+            <div class="panel">
+                <label><b>1. DRUG APPLICATION</b></label>
+                <select id="drugSelect">
+                    <option value="none">-- Select Vial --</option>
+                    <option value="A">Unknown A</option>
+                    <option value="B">Unknown B</option>
+                    <option value="C">Unknown C</option>
+                    <option value="D">Unknown D</option>
+                </select>
+                <button onclick="applyDrug()" style="background:#333; color:#fff;">INSTILL VIAL</button>
+                <button onclick="wash()" style="background:#666; color:#fff; margin-top:8px;">WASH EYE</button>
+            </div>
+
+            <div class="panel">
+                <label><b>2. REACTION TESTS</b></label>
+                <button onmousedown="testLight(true)" onmouseup="testLight(false)" ontouchstart="testLight(true)" ontouchend="testLight(false)">LIGHT TORCH</button>
+                <button onclick="testCorneal()" style="margin-top:4px;">COTTON SWAB</button>
+                <input type="text" id="studentName" placeholder="Student Name">
+                <button style="background:#2980b9; color:#fff; margin-top:4px;" onclick="printReport()">SUMMARIZE</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+    let reflexBaseSize = 40; 
+    let blinkAllowed = true; 
+    let lightAllowed = true; 
+    let blinkTimer;
+
+    const pupil = document.getElementById('pupil');
+    const lid = document.getElementById('lid');
+    const log = document.getElementById('log');
+    const eyeFrame = document.getElementById('eyeFrame');
+
+    function startBlinking() {
+        if (!blinkAllowed) return; 
+        lid.style.top = "0%";
+        setTimeout(() => { lid.style.top = "-100%"; }, 120);
+        blinkTimer = setTimeout(startBlinking, Math.random() * 4000 + 2000); 
+    }
+    startBlinking();
+
+    function drawPupil(size) {
+        pupil.style.width = size + "px";
+        pupil.style.height = size + "px";
+        pupil.style.top = (55 - (size/2)) + "px";
+        pupil.style.left = (55 - (size/2)) + "px";
+    }
+
+    function applyDrug() {
+        if (!document.getElementById('studentName').value) return alert("Please identify the student.");
+        const drug = document.getElementById('drugSelect').value;
+        if(drug === 'none') return;
+        
+        clearTimeout(blinkTimer);
+        blinkAllowed = true; 
+        lightAllowed = true;
+        startBlinking(); 
+
+        log.innerText = "Substance " + drug + " administered.";
+
+        switch(drug) {
+            case 'A': reflexBaseSize = 15; break; // Pilocarpine
+            case 'B': reflexBaseSize = 95; lightAllowed = false; break; // Atropine
+            case 'C': reflexBaseSize = 80; break; // Phenylephrine
+            case 'D': reflexBaseSize = 40; blinkAllowed = false; clearTimeout(blinkTimer); break; // Lignocaine
+        }
+        drawPupil(reflexBaseSize);
+    }
+
+    function testLight(isOn) {
+        if (isOn) {
+            eyeFrame.style.background = "#fff9c4"; // Torch Light Glow
+            log.innerText = "Applying Light Source...";
+            if (lightAllowed) {
+                drawPupil(Math.max(8, reflexBaseSize - 25));
+            }
+        } else {
+            eyeFrame.style.background = "#fff";
+            drawPupil(reflexBaseSize);
+            log.innerText = "Light Source Removed.";
+        }
+    }
+
+    function testCorneal() {
+        log.innerText = "Touching Cornea with Cotton...";
+        if (blinkAllowed) {
+            lid.style.top = "0%";
+            setTimeout(() => { lid.style.top = "-100%"; }, 100);
+        }
+    }
+
+    function wash() {
+        clearTimeout(blinkTimer);
+        blinkAllowed = true; 
+        lightAllowed = true;
+        startBlinking(); 
+        reflexBaseSize = 40; 
+        drawPupil(40);
+        log.innerText = "Eye irrigated. Baseline restored.";
+    }
+
+    function printReport() {
+        const student = document.getElementById('studentName').value;
+        const win = window.open('', '_blank');
+        win.document.write('<html><body style="text-align:center;"><h2>Ocular Report: '+student+'</h2><p>Observe the pupil size and reflexes above to verify the findings.</p></body></html>');
+        win.document.close();
+    }
+</script>
+</body>
+</html>
